@@ -1,0 +1,29 @@
+### Health check
+GET http://127.0.0.1:8000/
+
+### Ask about pricing
+POST http://127.0.0.1:8000/chat
+Content-Type: application/json
+
+{
+  "message": "How much does an AI chatbot cost?",
+  "customer_name": "Alex"
+}
+
+### Ask about delivery
+POST http://127.0.0.1:8000/chat
+Content-Type: application/json
+
+{
+  "message": "How long does it take to build a scraper?"
+}
+
+### Capture lead
+POST http://127.0.0.1:8000/leads
+Content-Type: application/json
+
+{
+  "name": "Demo Client",
+  "email": "client@example.com",
+  "message": "I need a chatbot for my website."
+}

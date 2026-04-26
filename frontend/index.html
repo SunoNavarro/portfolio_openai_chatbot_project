@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Support Chatbot Demo</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f6fb;
+      margin: 0;
+      padding: 40px;
+      color: #172033;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 24px;
+      box-shadow: 0 20px 60px rgba(20, 30, 60, 0.12);
+      overflow: hidden;
+    }
+    header {
+      padding: 28px 32px;
+      background: linear-gradient(135deg, #111827, #334155);
+      color: white;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+    header p {
+      margin: 0;
+      opacity: 0.85;
+    }
+    main {
+      padding: 32px;
+    }
+    .chat-box {
+      min-height: 260px;
+      border: 1px solid #e5e7eb;
+      border-radius: 18px;
+      padding: 20px;
+      background: #f9fafb;
+      margin-bottom: 20px;
+    }
+    .message {
+      padding: 12px 14px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .user {
+      background: #dbeafe;
+      margin-left: 80px;
+    }
+    .bot {
+      background: white;
+      border: 1px solid #e5e7eb;
+      margin-right: 80px;
+    }
+    form {
+      display: flex;
+      gap: 12px;
+    }
+    input {
+      flex: 1;
+      padding: 14px 16px;
+      border: 1px solid #d1d5db;
+      border-radius: 14px;
+      font-size: 16px;
+    }
+    button {
+      border: 0;
+      background: #111827;
+      color: white;
+      border-radius: 14px;
+      padding: 0 22px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hint {
+      margin-top: 14px;
+      color: #64748b;
+      font-size: 14px;
+    }
+    .bot-meta {
+      margin: -6px 0 12px;
+      margin-right: 80px;
+      padding: 0 4px 0 14px;
+      font-size: 12px;
+      color: #64748b;
+      line-height: 1.35;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AI Customer Support Chatbot</h1>
+      <p>FastAPI + OpenAI API + local business knowledge base.</p>
+    </header>
+    <main>
+      <div id="chat" class="chat-box">
+        <div class="message bot">
+          Hi! Ask me about pricing, delivery times, maintenance or supported services.
+        </div>
+      </div>
+
+      <form id="form">
+        <input id="message" placeholder="Example: How much does an AI chatbot cost?" />
+        <button type="submit">Send</button>
+      </form>
+
+      <p class="hint">
+        Tip: this demo works even without an OpenAI key using a deterministic fallback.
+      </p>
+    </main>
+  </div>
+
+  <script>
+    const form = document.getElementById("form");
+    const input = document.getElementById("message");
+    const chat = document.getElementById("chat");
+
+    function addMessage(text, cls) {
+      const div = document.createElement("div");
+      div.className = `message ${cls}`;
+      div.textContent = text;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+      return div;
+    }
+
+    function addBotMeta(usedOpenai, sources) {
+      const mode = usedOpenai ? "OpenAI" : "local fallback";
+      const titles = (sources || []).map((s) => s.title).filter(Boolean);
+      const srcLine = titles.length ? titles.join(" · ") : "—";
+      const div = document.createElement("div");
+      div.className = "bot-meta";
+      div.textContent = `Mode: ${mode} · Sources: ${srcLine}`;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function formatErrorMessage(status, data) {
+      if (data && Array.isArray(data.detail)) {
+        return data.detail
+          .map((d) => (typeof d.msg === "string" ? d.msg : JSON.stringify(d)))
+          .join(" ");
+      }
+      if (data && typeof data.detail === "string") {
+        return data.detail;
+      }
+      return `Request failed (${status}). Try again.`;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const message = input.value.trim();
+      if (!message) return;
+
+      addMessage(message, "user");
+      input.value = "";
+
+      let response;
+      try {
+        response = await fetch("/chat", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ message }),
+        });
+      } catch {
+        addMessage("Network error. Check your connection and try again.", "bot");
+        return;
+      }
+
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        addMessage("Unexpected response from the server.", "bot");
+        return;
+      }
+
+      if (!response.ok) {
+        addMessage(formatErrorMessage(response.status, data), "bot");
+        return;
+      }
+
+      addMessage(data.answer, "bot");
+      addBotMeta(Boolean(data.used_openai), data.sources);
+    });
+  </script>
+</body>
+</html>

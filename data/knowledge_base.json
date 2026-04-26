@@ -1,0 +1,22 @@
+[
+  {
+    "title": "Pricing",
+    "content": "Our automation packages start at 300 EUR for small scripts, 600 EUR for API integrations, and 900 EUR for AI chatbot prototypes. Final price depends on complexity."
+  },
+  {
+    "title": "Delivery times",
+    "content": "Small automation scripts are usually delivered in 2 to 5 business days. APIs and chatbot prototypes usually take 5 to 10 business days."
+  },
+  {
+    "title": "Supported services",
+    "content": "We build Python automations, web scrapers, FastAPI backends, data workflows, reporting tools and AI chatbots for small businesses."
+  },
+  {
+    "title": "Maintenance",
+    "content": "Maintenance can include bug fixes, small improvements, monitoring and adapting scripts when websites or business rules change."
+  },
+  {
+    "title": "Data privacy",
+    "content": "Client data should be minimized, protected and never used for purposes outside the agreed project scope."
+  }
+]
