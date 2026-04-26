@@ -1,7 +1,9 @@
 import os
 from unittest.mock import MagicMock, patch
 
+import httpx
 from fastapi.testclient import TestClient
+from openai import RateLimitError
 
 from app.main import app
 
@@ -78,6 +80,42 @@ def test_chat_uses_openai_when_key_configured(mock_openai_cls):
     assert data["used_openai"] is True
     assert data["answer"] == "Answer from the model."
     mock_client.responses.create.assert_called_once()
+
+
+@patch("app.chatbot.OpenAI")
+def test_chat_falls_back_on_openai_rate_limit(mock_openai_cls):
+    request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    response = httpx.Response(
+        429,
+        request=request,
+        json={
+            "error": {
+                "message": "You exceeded your current quota",
+                "type": "insufficient_quota",
+                "code": "insufficient_quota",
+            }
+        },
+    )
+    exc = RateLimitError("quota", response=response, body=response.json())
+
+    mock_client = MagicMock()
+    mock_client.responses.create.side_effect = exc
+    mock_openai_cls.return_value = mock_client
+
+    with patch.dict(
+        os.environ,
+        {"OPENAI_API_KEY": "sk-test", "OPENAI_MODEL": "gpt-4.1-mini"},
+        clear=False,
+    ):
+        r = client.post(
+            "/chat",
+            json={"message": "How much does a chatbot cost?"},
+        )
+
+    assert r.status_code == 200
+    data = r.json()
+    assert data["used_openai"] is False
+    assert "300 EUR" in data["answer"]
 
 
 def test_lead_capture():

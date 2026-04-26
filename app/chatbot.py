@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 import os
 
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import APIConnectionError, APITimeoutError, OpenAI, RateLimitError
 
 from app.knowledge_base import format_sources_for_prompt
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -22,15 +25,11 @@ Rules:
 """.strip()
 
 
-def fallback_answer(message: str, sources: list[dict[str, str]]) -> str:
+def fallback_answer(message: str, _sources: list[dict[str, str]]) -> str:
     """
-    Deterministic fallback used when OPENAI_API_KEY is not configured.
-
-    This makes the project runnable by recruiters or clients without needing
-    an API key, while still showing the full OpenAI integration in code.
+    Deterministic fallback when there is no API key, or when OpenAI returns
+    quota/rate-limit errors, timeouts or connection failures.
     """
-    source_text = " ".join(source["content"] for source in sources)
-
     if "price" in message.lower() or "cost" in message.lower() or "precio" in message.lower():
         return "Our automation packages start at 300 EUR. APIs usually start at 600 EUR and AI chatbot prototypes at 900 EUR. Final pricing depends on project complexity."
 
@@ -55,21 +54,25 @@ def generate_answer(message: str, sources: list[dict[str, str]]) -> tuple[str, b
 
     kb_context = format_sources_for_prompt(sources)
 
-    response = client.responses.create(
-        model=model,
-        input=[
-            {
-                "role": "system",
-                "content": SYSTEM_PROMPT,
-            },
-            {
-                "role": "user",
-                "content": (
-                    f"Business knowledge base:\n{kb_context}\n\n"
-                    f"Customer question:\n{message}"
-                ),
-            },
-        ],
-    )
+    try:
+        response = client.responses.create(
+            model=model,
+            input=[
+                {
+                    "role": "system",
+                    "content": SYSTEM_PROMPT,
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"Business knowledge base:\n{kb_context}\n\n"
+                        f"Customer question:\n{message}"
+                    ),
+                },
+            ],
+        )
+    except (RateLimitError, APIConnectionError, APITimeoutError) as exc:
+        logger.warning("OpenAI unavailable (%s); using deterministic fallback.", exc.__class__.__name__)
+        return fallback_answer(message, sources), False
 
     return response.output_text, True
